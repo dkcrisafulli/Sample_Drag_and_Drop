@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Text Structure Sort</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #fff; color: #111; padding: 2rem; max-width: 720px; margin: auto; }
+  #app { padding: 1.5rem 0; }
+  .header { margin-bottom: 1.5rem; }
+  .header h3 { font-size: 15px; font-weight: 500; margin-bottom: 4px; }
+  .header p { font-size: 13px; color: #666; }
+  .sentences-pool { display: flex; flex-direction: column; gap: 10px; margin-bottom: 1.5rem; }
+  .sentence-card {
+    background: #fff; border: 0.5px solid #aaa; border-radius: 8px;
+    padding: 12px 16px; font-size: 14px; line-height: 1.6; color: #111;
+    cursor: grab; user-select: none; display: flex; align-items: flex-start; gap: 10px;
+    transition: border-color 0.15s, opacity 0.15s;
+  }
+  .sentence-card:active { cursor: grabbing; }
+  .sentence-card.dragging { opacity: 0.4; }
+  .drag-handle { color: #999; font-size: 18px; margin-top: 1px; flex-shrink: 0; }
+  .zones { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .zone {
+    border: 1.5px dashed #aaa; border-radius: 12px; padding: 12px; min-height: 100px;
+    transition: border-color 0.15s, background 0.15s; display: flex; flex-direction: column; gap: 8px;
+  }
+  .zone.over { border-style: solid; background: #f5f5f5; }
+  .zone.correct { border-style: solid; border-color: #1D9E75; background: #E1F5EE; }
+  .zone.wrong { border-style: solid; border-color: #E24B4A; background: #FCEBEB; }
+  .zone-label { font-size: 11px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; color: #666; margin-bottom: 2px; }
+  .zone-hint { font-size: 12px; color: #999; line-height: 1.4; }
+  .zone-card {
+    background: #fff; border: 0.5px solid #ddd; border-radius: 8px;
+    padding: 10px 12px; font-size: 13px; line-height: 1.5; color: #111;
+    cursor: grab; user-select: none;
+  }
+  .zone-card.dragging { opacity: 0.4; }
+  .actions { display: flex; gap: 10px; margin-top: 1.25rem; align-items: center; }
+  button { cursor: pointer; }
+  #check-btn {
+    background: #fff; border: 0.5px solid #aaa; border-radius: 8px;
+    padding: 8px 20px; font-size: 14px; font-weight: 500; color: #111;
+  }
+  #check-btn:hover { background: #f5f5f5; }
+  #reset-btn { background: transparent; border: none; font-size: 13px; color: #666; text-decoration: underline; padding: 8px; }
+  #reset-btn:hover { color: #111; }
+  #result { font-size: 13px; color: #666; }
+  .score-badge { display: inline-block; background: #dbeafe; color: #1e40af; border-radius: 8px; padding: 4px 12px; font-size: 13px; font-weight: 500; }
+  @media (max-width: 500px) { .zones { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="header">
+    <h3>Sort by text structure</h3>
+    <p>Drag each sentence into the correct structure category.</p>
+  </div>
+
+  <div class="sentences-pool" id="pool">
+    <div class="sentence-card" draggable="true" data-id="s1">
+      <i class="ti ti-grip-vertical drag-handle" aria-hidden="true"></i>
+      <span>Heavy rainfall flooded the town's streets, which led to the closure of three schools and a rise in mold-related health complaints among residents.</span>
+    </div>
+    <div class="sentence-card" draggable="true" data-id="s2">
+      <i class="ti ti-grip-vertical drag-handle" aria-hidden="true"></i>
+      <span>While dolphins and sharks both hunt in the ocean, dolphins are warm-blooded mammals that breathe air, whereas sharks are cold-blooded fish with gills.</span>
+    </div>
+    <div class="sentence-card" draggable="true" data-id="s3">
+      <i class="ti ti-grip-vertical drag-handle" aria-hidden="true"></i>
+      <span>Many coastal towns face severe erosion due to rising sea levels; engineers are now testing offshore barriers and planting sea grasses to slow the damage.</span>
+    </div>
+    <div class="sentence-card" draggable="true" data-id="s4">
+      <i class="ti ti-grip-vertical drag-handle" aria-hidden="true"></i>
+      <span>First, the caterpillar forms a chrysalis; next, its body breaks down into a liquid; finally, it reorganizes into a butterfly and emerges weeks later.</span>
+    </div>
+  </div>
+
+  <div class="zones" id="zones">
+    <div class="zone" data-accepts="s1">
+      <div class="zone-label">Cause &amp; effect</div>
+      <div class="zone-hint">One event leads to another</div>
+    </div>
+    <div class="zone" data-accepts="s2">
+      <div class="zone-label">Compare &amp; contrast</div>
+      <div class="zone-hint">Similarities and differences</div>
+    </div>
+    <div class="zone" data-accepts="s3">
+      <div class="zone-label">Problem &amp; solution</div>
+      <div class="zone-hint">A challenge and how it's addressed</div>
+    </div>
+    <div class="zone" data-accepts="s4">
+      <div class="zone-label">Sequence / order</div>
+      <div class="zone-hint">Steps or events in time order</div>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button id="check-btn">Check answers</button>
+    <button id="reset-btn">Reset</button>
+    <span id="result"></span>
+  </div>
+</div>
+
+<script>
+const pool = document.getElementById('pool');
+const resultEl = document.getElementById('result');
+let dragging = null;
+let draggingFrom = null;
+
+function setupDrag(el) {
+  el.addEventListener('dragstart', e => {
+    dragging = el;
+    draggingFrom = el.parentElement;
+    setTimeout(() => el.classList.add('dragging'), 0);
+    e.dataTransfer.effectAllowed = 'move';
+  });
+  el.addEventListener('dragend', () => {
+    el.classList.remove('dragging');
+    document.querySelectorAll('.zone').forEach(z => z.classList.remove('over'));
+    dragging = null;
+    draggingFrom = null;
+  });
+}
+
+document.querySelectorAll('.sentence-card').forEach(setupDrag);
+
+document.querySelectorAll('.zone').forEach(zone => {
+  zone.addEventListener('dragover', e => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    zone.classList.add('over');
+  });
+  zone.addEventListener('dragleave', () => zone.classList.remove('over'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault();
+    zone.classList.remove('over');
+    if (!dragging) return;
+    const currentInZone = zone.querySelector('.zone-card, .sentence-card');
+    if (currentInZone && currentInZone !== dragging) {
+      if (draggingFrom && draggingFrom.classList.contains('zone')) {
+        draggingFrom.appendChild(currentInZone);
+      } else {
+        pool.appendChild(currentInZone);
+      }
+      currentInZone.className = 'sentence-card';
+      currentInZone.draggable = true;
+    }
+    zone.appendChild(dragging);
+    dragging.className = 'zone-card';
+    dragging.draggable = true;
+    resultEl.textContent = '';
+    document.querySelectorAll('.zone').forEach(z => z.classList.remove('correct','wrong'));
+  });
+});
+
+pool.addEventListener('dragover', e => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; });
+pool.addEventListener('drop', e => {
+  e.preventDefault();
+  if (!dragging) return;
+  pool.appendChild(dragging);
+  dragging.className = 'sentence-card';
+  dragging.draggable = true;
+  const spanText = dragging.querySelector('span') ? dragging.querySelector('span').textContent : dragging.textContent;
+  dragging.innerHTML = `<i class="ti ti-grip-vertical drag-handle" aria-hidden="true"></i><span>${spanText}</span>`;
+  setupDrag(dragging);
+  resultEl.textContent = '';
+  document.querySelectorAll('.zone').forEach(z => z.classList.remove('correct','wrong'));
+});
+
+document.getElementById('check-btn').addEventListener('click', () => {
+  const zones = document.querySelectorAll('.zone');
+  let correct = 0;
+  zones.forEach(zone => {
+    zone.classList.remove('correct','wrong');
+    const card = zone.querySelector('.zone-card');
+    if (!card) return;
+    if (card.dataset.id === zone.dataset.accepts) {
+      zone.classList.add('correct'); correct++;
+    } else {
+      zone.classList.add('wrong');
+    }
+  });
+  const total = [...zones].filter(z => z.querySelector('.zone-card')).length;
+  if (total < 4) {
+    resultEl.innerHTML = `<span style="color:#666">Place all 4 sentences first.</span>`;
+    return;
+  }
+  if (correct === 4) {
+    resultEl.innerHTML = `<span class="score-badge">4 / 4 — perfect!</span>`;
+  } else {
+    resultEl.innerHTML = `<span style="color:#666">${correct} / 4 correct — try moving the highlighted ones.</span>`;
+  }
+});
+
+document.getElementById('reset-btn').addEventListener('click', () => {
+  const originals = [
+    { id: 's1', text: "Heavy rainfall flooded the town's streets, which led to the closure of three schools and a rise in mold-related health complaints among residents." },
+    { id: 's2', text: "While dolphins and sharks both hunt in the ocean, dolphins are warm-blooded mammals that breathe air, whereas sharks are cold-blooded fish with gills." },
+    { id: 's3', text: "Many coastal towns face severe erosion due to rising sea levels; engineers are now testing offshore barriers and planting sea grasses to slow the damage." },
+    { id: 's4', text: "First, the caterpillar forms a chrysalis; next, its body breaks down into a liquid; finally, it reorganizes into a butterfly and emerges weeks later." },
+  ];
+  pool.innerHTML = '';
+  originals.forEach(o => {
+    const div = document.createElement('div');
+    div.className = 'sentence-card';
+    div.draggable = true;
+    div.dataset.id = o.id;
+    div.innerHTML = `<i class="ti ti-grip-vertical drag-handle" aria-hidden="true"></i><span>${o.text}</span>`;
+    pool.appendChild(div);
+    setupDrag(div);
+  });
+  document.querySelectorAll('.zone').forEach(z => {
+    const card = z.querySelector('.zone-card, .sentence-card');
+    if (card) card.remove();
+    z.classList.remove('correct','wrong');
+  });
+  resultEl.textContent = '';
+});
+</script>
+</body>
+</html>
